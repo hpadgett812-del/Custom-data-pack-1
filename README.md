@@ -1,7 +1,7 @@
 # Custom-data-pack-1
 
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc/4.0/)
-![Game Version](https://img.shields.io/badge/Version-1.21+-brightgreen.svg)
+![Game Version](https://img.shields.io/badge/Version-1.26.0+-brightgreen.svg)
 
 > 🛑 **Work in Progress** 🛑  
 > [Write a 1–2 sentence description of what your data pack adds or changes.]
