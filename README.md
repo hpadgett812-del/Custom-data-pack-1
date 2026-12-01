@@ -7,7 +7,8 @@
 > [Write a 1–2 sentence description of what your data pack adds or changes.]
 
 ## Features
-* [Feature 1]
+* blocks: 
+*  
 * [Feature 2]
 * [Feature 3]
 
