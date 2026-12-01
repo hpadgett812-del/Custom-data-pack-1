@@ -1,9 +1,11 @@
 # Custom-data-pack-1
 
-[![License: CC BY-NC 4.0](https://shields.io)](https://creativecommons.org)
+[![License: CC BY-NC 4.0](https://shields.io)](https://creativecommons.org/licenses/by-nc/4.0/)
 ![Game Version](https://shields.io)
 
 [Write a 1–2 sentence description of what your data pack adds or changes.]
+
+🛑work in progress🛑
 
 ## Features
 * [Feature 1]
@@ -23,4 +25,6 @@ This project is licensed under **CC BY-NC 4.0**. You are welcome to use this dat
 1. **Give credit** by linking back to this GitHub repository.
 2. **Do not sell** this data pack, modified versions of it, or lock its features behind a paywall.
 
-For commercial inquiries or special permissions, contact **[Your Email or Discord Handle]**.
+For commercial inquiries or special permissions, contact.
+Email: **[Your Email]**
+Discord handle: **[Discord Handle]**
