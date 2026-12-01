@@ -24,4 +24,3 @@ This project is licensed under **CC BY-NC 4.0**. You are welcome to use this dat
 2. **Do not sell** this data pack, modified versions of it, or lock its features behind a paywall.
 
 For commercial inquiries or special permissions, contact **[Your Email or Discord Handle]**.
-
