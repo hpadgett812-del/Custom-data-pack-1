@@ -1,0 +1,18 @@
+{
+  "format_version": "1.26.0",
+  "minecraft:block": {
+    "description": {
+      "identifier": "custom:test_redstone_detector",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:redstone_conductivity": {
+        "redstone_conductor": true
+      },
+      "minecraft:redstone_consumer": {},
+      "custom:redstone_detector": {}
+    }
+  }
+}
