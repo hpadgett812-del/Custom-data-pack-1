@@ -1,10 +1,10 @@
 import {system, world, CommandPermissionLevel, CustomCommandParamType } from "@minecraft/server";
 
-const CHANNELS = [
-  { input: (b) => b.north(), exitState: "custom:out_south", inputState: "custom:out_north" },
-  { input: (b) => b.south(), exitState: "custom:out_north", inputState: "custom:out_south" },
-  { input: (b) => b.east(),  exitState: "custom:out_west",  inputState: "custom:out_east"  },
-  { input: (b) => b.west(),  exitState: "custom:out_east",  inputState: "custom:out_west"  }
+const SIDES = [
+  { getNeighbor: (b) => b.north(), exitFace: "south" },
+  { getNeighbor: (b) => b.south(), exitFace: "north" },
+  { getNeighbor: (b) => b.east(),  exitFace: "west"  },
+  { getNeighbor: (b) => b.west(),  exitFace: "east"  }
 ];
 const STORAGE_KEY = "custom:saved_cable_coords";
 
