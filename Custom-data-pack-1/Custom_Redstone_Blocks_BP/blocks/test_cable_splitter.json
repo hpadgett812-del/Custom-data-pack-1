@@ -12,7 +12,7 @@
         "redstone_conductor": true
       },
       "minecraft:redstone_consumer": {},
-      "custom:cable_splitter": {}
+      "custom:Save_cable_splitters": {}
     }
   }
 }

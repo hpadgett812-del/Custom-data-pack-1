@@ -8,7 +8,7 @@
       }
     },
     "components": {
-      "custom:cable": {}
+      "custom:Save_cables": {}
     }
   }
 }
