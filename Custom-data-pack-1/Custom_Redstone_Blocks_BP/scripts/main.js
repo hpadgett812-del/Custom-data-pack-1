@@ -46,7 +46,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 
   // 4. cable: 
 
-blockComponentRegistry.registerCustomComponent("custom:cable", {
+  blockComponentRegistry.registerCustomComponent("custom:cable", {
   });
 });
 
