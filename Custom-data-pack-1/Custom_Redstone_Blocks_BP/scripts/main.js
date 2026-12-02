@@ -44,8 +44,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
   blockComponentRegistry.registerCustomComponent("custom:cable_splitter", {
   });
 
-  // 4. cable: 
-
+  // 4. cable:
   blockComponentRegistry.registerCustomComponent("custom:cable", {
   });
 });
