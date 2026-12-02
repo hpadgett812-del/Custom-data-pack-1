@@ -155,7 +155,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
       coords.push({ x, y, z, dimension: dimensionId });
       saveCoords(coords);
 
-      world.sendMessage(coords);
+      world.sendMessage(`${coords}`);
       world.sendMessage(`§aSaved block at ${x}, ${y}, ${z} (Total: ${coords.length})`);
     },
 
