@@ -188,37 +188,43 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
       const perm = block.permutation;
       const currentFace = perm.getState("custom:output_face");
       const key = getKey(block);
+      const lockedExit = lockedExitMap.get(key) ?? null;
 
-      const mem = blockMemory.get(key) ?? { lastExit: "none", cooldown: 0 };
-
-      // 1. If we are currently outputting, check ONLY the original input side
+      // 1. If currently outputting, ONLY monitor the original input side
       if (currentFace !== "none") {
-        const activeSide = SIDES.find((s) => s.exitFace === currentFace);
-        const inputNeighbor = activeSide?.getNeighbor(block);
+        const activeChannel = SIDES.find((s) => s.exitFace === currentFace);
+        const inputNeighbor = activeChannel?.getNeighbor(block);
         const inputPower = inputNeighbor ? (inputNeighbor.getRedstonePower() ?? 0) : 0;
 
-        // If the original input turned off, shut off output and start a 2-tick cooldown
         if (inputPower <= 0) {
-          blockMemory.set(key, { lastExit: currentFace, cooldown: 2 });
+          // Turn off output, but keep the exit side LOCKED until its dust drains to 0
+          lockedExitMap.set(key, currentFace);
           block.setPermutation(perm.withState("custom:output_face", "none"));
         }
         return;
       }
 
-      // 2. Count down cooldown so decaying output dust doesn't re-trigger the block
-      if (mem.cooldown > 0) {
-        mem.cooldown--;
-        blockMemory.set(key, mem);
-        return;
+      // 2. If an exit side is locked, wait until its Redstone power hits 0 before unlocking
+      if (lockedExit !== null) {
+        const exitSide = SIDES.find((s) => s.face === lockedExit);
+        const exitNeighbor = exitSide?.getNeighbor(block);
+        const exitPower = exitNeighbor ? (exitNeighbor.getRedstonePower() ?? 0) : 0;
+
+        if (exitPower > 0) {
+          return; // Still draining—stay locked!
+        }
+        lockedExitMap.delete(key); // Fully drained—unlock!
       }
 
-      // 3. Look for a fresh input signal
+      // 3. Scan for a new input (ignoring whichever side was just locked)
       for (const side of SIDES) {
+        if (side.face === lockedExit) continue;
+
         const neighbor = side.getNeighbor(block);
         const power = neighbor ? (neighbor.getRedstonePower() ?? 0) : 0;
 
         if (power > 0) {
-          blockMemory.set(key, { lastExit: side.exitFace, cooldown: 0 });
+          lockedExitMap.set(key, side.exitFace);
           block.setPermutation(perm.withState("custom:output_face", side.exitFace));
           return;
         }
@@ -226,7 +232,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
     },
 
     onPlayerBreak(event) {
-      blockMemory.delete(getKey(event.block));
+      lockedExitMap.delete(getKey(event.block));
     }
   });
 });
