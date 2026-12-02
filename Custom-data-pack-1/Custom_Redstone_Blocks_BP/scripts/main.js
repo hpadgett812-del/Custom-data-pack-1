@@ -40,4 +40,26 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
       );
     }
   });
+  // 3. cable splitter:
+  blockComponentRegistry.registerCustomComponent("custom:cable_splitter", {
+  });
+
+  // 4. cable: 
+
+blockComponentRegistry.registerCustomComponent("custom:cable", {
+  });
 });
+
+
+
+
+
+
+
+
+
+
+
+
+
+
