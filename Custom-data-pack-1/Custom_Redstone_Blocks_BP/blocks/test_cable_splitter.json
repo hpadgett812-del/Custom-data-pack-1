@@ -1,3 +1,18 @@
 {
-
+  "format_version": "1.26.0",
+  "minecraft:block": {
+    "description": {
+      "identifier": "custom:test_cable_splitter",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:redstone_conductivity": {
+        "redstone_conductor": true
+      },
+      "minecraft:redstone_consumer": {},
+      "custom:cable_splitter": {}
+    }
+  }
 }
