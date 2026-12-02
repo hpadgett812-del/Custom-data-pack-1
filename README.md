@@ -12,6 +12,8 @@
 * [Feature 2]
 * [Feature 3]
 
+🛑 **Layout files alt** 🛑  
+
 ## Installation 🛑 **might not work** 🛑
 1. Download the latest release `.zip` file from the **Releases** tab on the right.
 2. Open your world folder (`saves/[Your World]/datapacks`).
