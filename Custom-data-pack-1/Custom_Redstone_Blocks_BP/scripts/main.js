@@ -297,28 +297,30 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 // // onHitEntity({ itemStack, attackingEntity, hitEntity, hadEffect })         // melee hit on an entity
 // // onMineBlock({ itemStack, source, block, minedBlockPermutation })          // finished breaking a block with the item
 // // onBeforeDurabilityDamage({ itemStack, attackingEntity, hitEntity, durabilityDamage }) // modify event.durabilityDamage
-// system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
-//   customCommandRegistry.registerCommand(
-//     {
-//       name: "custom:heal",
-//       description: "Restores health to a player",
-//       permissionLevel: CommandPermissionLevel.GameDirectors, // Requires operator/cheats
-//       mandatoryParameters: [
-//         { name: "target", type: CustomCommandParamType.PlayerSelector }
-//       ]
-//     },
-//     (origin, targets) => {
-//       // Runs on the main thread when /custom:heal is executed
-//       system.run(() => {
-//         for (const player of targets) {
-//           const health = player.getComponent("minecraft:health");
-//           health?.resetToMaxValue();
-//           player.sendMessage("§aYou have been healed!");
-//         }
-//       });
-//     }
-//   );
-// });
+system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
+  customCommandRegistry.registerCommand(
+    {
+      name: "custom:heal",
+      description: "Restores health to a player",
+      permissionLevel: CommandPermissionLevel.GameDirectors, // Requires operator/cheats
+      mandatoryParameters: [
+        { name: "target", type: CustomCommandParamType.PlayerSelector }
+      ]
+    },
+    (origin, targets) => {
+      // Runs on the main thread when /custom:heal is executed
+      system.run(() => {
+        const coords = getSavedCoords();
+        world.sendMessage(`${coords}`);
+        for (const player of targets) {
+          const health = player.getComponent("minecraft:health");
+          health?.resetToMaxValue();
+          player.sendMessage("§aYou have been healed!");
+        }
+      });
+    }
+  );
+});
 
 // /*
 //  *
