@@ -12,7 +12,7 @@
 * [Feature 2]
 * [Feature 3]
 
-🛑 **Layout files alt** 🛑  
+🛑 **Layout files old** 🛑  
 
 ## Installation 🛑 **might not work** 🛑
 1. Download the latest release `.zip` file from the **Releases** tab on the right.
