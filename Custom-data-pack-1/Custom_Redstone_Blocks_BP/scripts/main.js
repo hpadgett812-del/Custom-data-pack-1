@@ -159,7 +159,6 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
       const {x, y, z} = block.location;
       const dimensionId = block.dimension.id;
       
-      
       const facing =
         block.permutation.getState("minecraft:facing_direction") ??
         block.permutation.getState("minecraft:cardinal_direction");
@@ -167,22 +166,34 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
       const offset = DIR_OFFSETS[facing];
       const coords = getSavedCoords();
       
+      let extended = true;
+      
       if (offset) {
+        const targetX = x + offset.dx;
+        const targetY = y + offset.dy;
+        const targetZ = z + offset.dz;
+
         for (const coord of coords) {
-          if (
-            coord.dimension === dimensionId &&
-            coord.x === x + offset.dx &&
-            coord.y === y + offset.dy &&
-            coord.z === z + offset.dz
-          ) {
-            world.sendMessage(`1234567890`);
-            coord.Length = {x, y, z}
+          if (coord.dimension !== dimensionId) continue;
+
+          const inRangeX = targetX >= Math.min(coord.x, coord.Length.x) && targetX <= Math.max(coord.x, coord.Length.x);
+          const inRangeY = targetY >= Math.min(coord.y, coord.Length.y) && targetY <= Math.max(coord.y, coord.Length.y);
+          const inRangeZ = targetZ >= Math.min(coord.z, coord.Length.z) && targetZ <= Math.max(coord.z, coord.Length.z);
+
+          if (inRangeX && inRangeY && inRangeZ) {
+            world.sendMessage("Test-1");
+            coord.Length = { x, y, z };
+            extended = false;
+            break;
           }
         }
       }
-      coords.push({x, y, z, dimension: dimensionId, Length:{x, y, z}});
+      
+      if (extended) {
+        coords.push({ x, y, z, dimension: dimensionId, Length: { x, y, z } });
+      }
       saveCoords(coords);
-
+      
       world.sendMessage(`${coords}`);
       world.sendMessage(`§aSaved block at ${x}, ${y}, ${z} (Total: ${coords.length})`);
     },
