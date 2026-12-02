@@ -176,6 +176,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
             coord.z === z + offset.dz
           ) {
             world.sendMessage(`1234567890`);
+            coord.Length = {x, y, z}
           }
         }
       }
