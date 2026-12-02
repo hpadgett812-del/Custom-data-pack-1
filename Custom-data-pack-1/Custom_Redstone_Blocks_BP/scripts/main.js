@@ -1,21 +1,12 @@
 import {system, world, CommandPermissionLevel, CustomCommandParamType } from "@minecraft/server";
 
-const SIDES = [
-  { name: "north", getNeighbor: (b) => b.north(), exitFace: "south" },
-  { name: "south", getNeighbor: (b) => b.south(), exitFace: "north" },
-  { name: "east",  getNeighbor: (b) => b.east(),  exitFace: "west"  },
-  { name: "west",  getNeighbor: (b) => b.west(),  exitFace: "east"  }
+const CHANNELS = [
+  { input: (b) => b.north(), output: (b) => b.south() },
+  { input: (b) => b.south(), output: (b) => b.north() },
+  { input: (b) => b.east(),  output: (b) => b.west()  },
+  { input: (b) => b.west(),  output: (b) => b.east()  }
 ];
 const STORAGE_KEY = "custom:saved_cable_coords";
-
-// Tracks the last exit face and a brief cooldown per block location
-// Key: "dimension_x_y_z" -> { lastExit: string, cooldown: number }
-const blockMemory = new Map();
-
-function getKey(block) {
-  const { x, y, z } = block.location;
-  return `${block.dimension.id}_${x}_${y}_${z}`;
-}
 
 // Helper: Load all saved coordinates from the world file
 function getSavedCoords() {
@@ -185,54 +176,27 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
   blockComponentRegistry.registerCustomComponent("custom:passthrough_logic", {
     onTick(event) {
       const { block } = event;
-      const perm = block.permutation;
-      const currentFace = perm.getState("custom:output_face");
-      const key = getKey(block);
-      const lockedExit = lockedExitMap.get(key) ?? null;
 
-      // 1. If currently outputting, ONLY monitor the original input side
-      if (currentFace !== "none") {
-        const activeChannel = SIDES.find((s) => s.exitFace === currentFace);
-        const inputNeighbor = activeChannel?.getNeighbor(block);
-        const inputPower = inputNeighbor ? (inputNeighbor.getRedstonePower() ?? 0) : 0;
+      for (const ch of CHANNELS) {
+        const inBlock = ch.input(block);
+        const outBlock = ch.output(block);
+        if (!inBlock || !outBlock) continue;
 
-        if (inputPower <= 0) {
-          // Turn off output, but keep the exit side LOCKED until its dust drains to 0
-          lockedExitMap.set(key, currentFace);
-          block.setPermutation(perm.withState("custom:output_face", "none"));
-        }
-        return;
-      }
+        // Only push signal into Redstone wire on the exit side
+        if (outBlock.typeId !== "minecraft:redstone_wire") continue;
 
-      // 2. If an exit side is locked, wait until its Redstone power hits 0 before unlocking
-      if (lockedExit !== null) {
-        const exitSide = SIDES.find((s) => s.face === lockedExit);
-        const exitNeighbor = exitSide?.getNeighbor(block);
-        const exitPower = exitNeighbor ? (exitNeighbor.getRedstonePower() ?? 0) : 0;
+        const inPower = inBlock.getRedstonePower() ?? 0;
+        const outPerm = outBlock.permutation;
+        const currentOutPower = outPerm.getState("redstone_signal") ?? 0;
 
-        if (exitPower > 0) {
-          return; // Still draining—stay locked!
-        }
-        lockedExitMap.delete(key); // Fully drained—unlock!
-      }
-
-      // 3. Scan for a new input (ignoring whichever side was just locked)
-      for (const side of SIDES) {
-        if (side.face === lockedExit) continue;
-
-        const neighbor = side.getNeighbor(block);
-        const power = neighbor ? (neighbor.getRedstonePower() ?? 0) : 0;
-
-        if (power > 0) {
-          lockedExitMap.set(key, side.exitFace);
-          block.setPermutation(perm.withState("custom:output_face", side.exitFace));
-          return;
+        // Pass exact analog power (1-15) through, or drop to 0 when input turns off
+        if (inPower > 0 && currentOutPower !== inPower) {
+          outBlock.setPermutation(outPerm.withState("redstone_signal", inPower));
+        } else if (inPower === 0 && currentOutPower > 0) {
+          // Only clear if no other neighbor is powering the exit wire
+          outBlock.setPermutation(outPerm.withState("redstone_signal", 0));
         }
       }
-    },
-
-    onPlayerBreak(event) {
-      lockedExitMap.delete(getKey(event.block));
     }
   });
 });
