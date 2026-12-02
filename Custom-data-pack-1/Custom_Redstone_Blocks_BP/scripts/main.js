@@ -1,12 +1,21 @@
 import {system, world, CommandPermissionLevel, CustomCommandParamType } from "@minecraft/server";
 
 const SIDES = [
-  { getNeighbor: (b) => b.north(), exitFace: "south" },
-  { getNeighbor: (b) => b.south(), exitFace: "north" },
-  { getNeighbor: (b) => b.east(),  exitFace: "west"  },
-  { getNeighbor: (b) => b.west(),  exitFace: "east"  }
+  { name: "north", getNeighbor: (b) => b.north(), exitFace: "south" },
+  { name: "south", getNeighbor: (b) => b.south(), exitFace: "north" },
+  { name: "east",  getNeighbor: (b) => b.east(),  exitFace: "west"  },
+  { name: "west",  getNeighbor: (b) => b.west(),  exitFace: "east"  }
 ];
 const STORAGE_KEY = "custom:saved_cable_coords";
+
+// Tracks the last exit face and a brief cooldown per block location
+// Key: "dimension_x_y_z" -> { lastExit: string, cooldown: number }
+const blockMemory = new Map();
+
+function getKey(block) {
+  const { x, y, z } = block.location;
+  return `${block.dimension.id}_${x}_${y}_${z}`;
+}
 
 // Helper: Load all saved coordinates from the world file
 function getSavedCoords() {
@@ -178,25 +187,46 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
       const { block } = event;
       const perm = block.permutation;
       const currentFace = perm.getState("custom:output_face");
+      const key = getKey(block);
 
-      let nextFace = "none";
+      const mem = blockMemory.get(key) ?? { lastExit: "none", cooldown: 0 };
 
+      // 1. If we are currently outputting, check ONLY the original input side
+      if (currentFace !== "none") {
+        const activeSide = SIDES.find((s) => s.exitFace === currentFace);
+        const inputNeighbor = activeSide?.getNeighbor(block);
+        const inputPower = inputNeighbor ? (inputNeighbor.getRedstonePower() ?? 0) : 0;
+
+        // If the original input turned off, shut off output and start a 2-tick cooldown
+        if (inputPower <= 0) {
+          blockMemory.set(key, { lastExit: currentFace, cooldown: 2 });
+          block.setPermutation(perm.withState("custom:output_face", "none"));
+        }
+        return;
+      }
+
+      // 2. Count down cooldown so decaying output dust doesn't re-trigger the block
+      if (mem.cooldown > 0) {
+        mem.cooldown--;
+        blockMemory.set(key, mem);
+        return;
+      }
+
+      // 3. Look for a fresh input signal
       for (const side of SIDES) {
-        // Skip the side we are currently outputting to so we don't read our own signal
-        if (side.exitFace === currentFace) continue;
-
         const neighbor = side.getNeighbor(block);
         const power = neighbor ? (neighbor.getRedstonePower() ?? 0) : 0;
 
         if (power > 0) {
-          nextFace = side.exitFace;
-          break;
+          blockMemory.set(key, { lastExit: side.exitFace, cooldown: 0 });
+          block.setPermutation(perm.withState("custom:output_face", side.exitFace));
+          return;
         }
       }
+    },
 
-      if (currentFace !== nextFace) {
-        block.setPermutation(perm.withState("custom:output_face", nextFace));
-      }
+    onPlayerBreak(event) {
+      blockMemory.delete(getKey(event.block));
     }
   });
 });
