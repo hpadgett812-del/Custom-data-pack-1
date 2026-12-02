@@ -8,6 +8,32 @@ const CHANNELS = [
 ];
 const STORAGE_KEY = "custom:saved_cable_coords";
 
+// Tracks active direction per block ("north_to_south", "south_to_north", "east_to_west", "west_to_east", or null)
+const activeFlow = new Map();
+
+function getKey(block) {
+  const { x, y, z } = block.location;
+  return `${block.dimension.id}_${x}_${y}_${z}`;
+}
+
+function getPower(block) {
+  if (!block) return 0;
+  // For redstone_wire, read its exact signal state directly so we don't misread block power
+  if (block.typeId === "minecraft:redstone_wire") {
+    return block.permutation.getState("redstone_signal") ?? 0;
+  }
+  return block.getRedstonePower() ?? 0;
+}
+
+function setWirePower(block, power) {
+  if (!block || block.typeId !== "minecraft:redstone_wire") return;
+  const perm = block.permutation;
+  const current = perm.getState("redstone_signal") ?? 0;
+  if (current !== power) {
+    block.setPermutation(perm.withState("redstone_signal", power));
+  }
+}
+
 // Helper: Load all saved coordinates from the world file
 function getSavedCoords() {
   const raw = world.getDynamicProperty(STORAGE_KEY);
@@ -176,27 +202,55 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
   blockComponentRegistry.registerCustomComponent("custom:passthrough_logic", {
     onTick(event) {
       const { block } = event;
+      const key = getKey(block);
 
-      for (const ch of CHANNELS) {
-        const inBlock = ch.input(block);
-        const outBlock = ch.output(block);
-        if (!inBlock || !outBlock) continue;
+      const n = block.north();
+      const s = block.south();
+      const e = block.east();
+      const w = block.west();
 
-        // Only push signal into Redstone wire on the exit side
-        if (outBlock.typeId !== "minecraft:redstone_wire") continue;
+      const pN = getPower(n);
+      const pS = getPower(s);
+      const pE = getPower(e);
+      const pW = getPower(w);
 
-        const inPower = inBlock.getRedstonePower() ?? 0;
-        const outPerm = outBlock.permutation;
-        const currentOutPower = outPerm.getState("redstone_signal") ?? 0;
+      let flow = activeFlow.get(key) ?? null;
 
-        // Pass exact analog power (1-15) through, or drop to 0 when input turns off
-        if (inPower > 0 && currentOutPower !== inPower) {
-          outBlock.setPermutation(outPerm.withState("redstone_signal", inPower));
-        } else if (inPower === 0 && currentOutPower > 0) {
-          // Only clear if no other neighbor is powering the exit wire
-          outBlock.setPermutation(outPerm.withState("redstone_signal", 0));
-        }
+      // 1. If a flow direction is already locked in, keep following it until its input hits 0
+      if (flow === "N_TO_S") {
+        if (pN > 0) { setWirePower(s, pN); return; }
+        setWirePower(s, 0);
+        activeFlow.delete(key);
+        return;
       }
+      if (flow === "S_TO_N") {
+        if (pS > 0) { setWirePower(n, pS); return; }
+        setWirePower(n, 0);
+        activeFlow.delete(key);
+        return;
+      }
+      if (flow === "E_TO_W") {
+        if (pE > 0) { setWirePower(w, pE); return; }
+        setWirePower(w, 0);
+        activeFlow.delete(key);
+        return;
+      }
+      if (flow === "W_TO_E") {
+        if (pW > 0) { setWirePower(e, pW); return; }
+        setWirePower(e, 0);
+        activeFlow.delete(key);
+        return;
+      }
+
+      // 2. Otherwise, check if a new input just turned on and lock that direction
+      if (pN > 0) { activeFlow.set(key, "N_TO_S"); setWirePower(s, pN); }
+      else if (pS > 0) { activeFlow.set(key, "S_TO_N"); setWirePower(n, pS); }
+      else if (pE > 0) { activeFlow.set(key, "E_TO_W"); setWirePower(w, pE); }
+      else if (pW > 0) { activeFlow.set(key, "W_TO_E"); setWirePower(e, pW); }
+    },
+
+    onPlayerBreak(event) {
+      activeFlow.delete(getKey(event.block));
     }
   });
 });
