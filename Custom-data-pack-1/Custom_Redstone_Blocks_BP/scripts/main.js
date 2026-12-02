@@ -174,40 +174,28 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 
   
   blockComponentRegistry.registerCustomComponent("custom:passthrough_logic", {
-    onRedstoneUpdate(event) {
+    onTick(event) {
       const { block } = event;
-      let perm = block.permutation;
-      let changed = false;
-      let maxPower = 0;
+      const perm = block.permutation;
+      const currentFace = perm.getState("custom:output_face");
 
-      for (const ch of CHANNELS) {
-        const neighbor = ch.input(block);
-        const wasOutputtingHere = perm.getState(ch.inputState);
+      let nextFace = "none";
 
-        // Read exact incoming analog power (ignoring feedback on active output faces)
-        const incomingPower = (!wasOutputtingHere && neighbor)
-          ? (neighbor.getRedstonePower() ?? 0)
-          : 0;
+      for (const side of SIDES) {
+        // Skip the side we are currently outputting to so we don't read our own signal
+        if (side.exitFace === currentFace) continue;
 
-        const shouldOutput = incomingPower > 0;
+        const neighbor = side.getNeighbor(block);
+        const power = neighbor ? (neighbor.getRedstonePower() ?? 0) : 0;
 
-        if (shouldOutput && incomingPower > maxPower) {
-          maxPower = incomingPower;
-        }
-
-        if (perm.getState(ch.exitState) !== shouldOutput) {
-          perm = perm.withState(ch.exitState, shouldOutput);
-          changed = true;
+        if (power > 0) {
+          nextFace = side.exitFace;
+          break;
         }
       }
 
-      if (perm.getState("custom:power") !== maxPower) {
-        perm = perm.withState("custom:power", maxPower);
-        changed = true;
-      }
-
-      if (changed) {
-        block.setPermutation(perm);
+      if (currentFace !== nextFace) {
+        block.setPermutation(perm.withState("custom:output_face", nextFace));
       }
     }
   });
