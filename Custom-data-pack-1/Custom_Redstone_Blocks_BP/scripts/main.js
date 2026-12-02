@@ -31,6 +31,20 @@ function getBlockKey(block) {
  * 
 */
 
+// ============================================================================
+// BLOCK COMPONENT HOOKS (blockComponentRegistry)
+// Each hook receives a single `event` object with these destructurable properties:
+// ============================================================================
+// onPlace({ block, previousBlock, dimension })
+// beforeOnPlayerPlace({ block, player, face, permutationToPlace, cancel }) // cancel = true blocks placement
+// onPlayerBreak({ block, player, brokenBlockPermutation, dimension })
+// onPlayerInteract({ block, player, face, faceLocation, dimension })
+// onTick({ block, dimension })                                              // requires "minecraft:tick" in JSON
+// onRedstoneUpdate({ block, powerLevel, previousPowerLevel, dimension })    // requires "minecraft:redstone_consumer" in JSON
+// onStepOn({ block, entity, dimension })
+// onStepOff({ block, entity, dimension })
+// onEntityFallOn({ block, entity, fallDistance, dimension })
+// onRandomTick({ block, dimension })                                        // requires "minecraft:random_ticking" in JSON
 system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
   // 1. Redstone Detector: Sends power level to chat on update
   blockComponentRegistry.registerCustomComponent("custom:redstone_detector", {
@@ -230,7 +244,17 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 //  * 
 // */
 
-// //Available item hooks: onUse, onUseOn, onCompleteUse, onConsume, onHitEntity, onMineBlock, onBeforeDurabilityDamage
+// // ============================================================================
+// // ITEM COMPONENT HOOKS (itemComponentRegistry)
+// // Each hook receives a single `event` object with these destructurable properties:
+// // ============================================================================
+// // onUse({ itemStack, source })                                              // right-click in air (source = Entity/Player)
+// // onUseOn({ itemStack, source, block, blockFace, faceLocation, usedOnBlockPermutation }) // right-click on a block
+// // onCompleteUse({ itemStack, source, useDuration })                         // finished charging/using (like a bow/food)
+// // onConsume({ itemStack, source })                                          // finished eating/drinking ("minecraft:food")
+// // onHitEntity({ itemStack, attackingEntity, hitEntity, hadEffect })         // melee hit on an entity
+// // onMineBlock({ itemStack, source, block, minedBlockPermutation })          // finished breaking a block with the item
+// // onBeforeDurabilityDamage({ itemStack, attackingEntity, hitEntity, durabilityDamage }) // modify event.durabilityDamage
 // system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
 //   customCommandRegistry.registerCommand(
 //     {
