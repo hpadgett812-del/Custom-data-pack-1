@@ -7,6 +7,14 @@ const CHANNELS = [
   { input: (b) => b.west(),  output: (b) => b.east()  }
 ];
 const STORAGE_KEY = "custom:saved_cable_coords";
+const DIR_OFFSETS = {
+  north: { dx: 0,  dy: 0,  dz: -1 },
+  south: { dx: 0,  dy: 0,  dz: 1  },
+  west:  { dx: -1, dy: 0,  dz: 0  },
+  east:  { dx: 1,  dy: 0,  dz: 0  },
+  up:    { dx: 0,  dy: 1,  dz: 0  },
+  down:  { dx: 0,  dy: -1, dz: 0  }
+};
 
 // Tracks active direction per block ("north_to_south", "south_to_north", "east_to_west", "west_to_east", or null)
 const activeFlow = new Map();
@@ -147,11 +155,30 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
   blockComponentRegistry.registerCustomComponent("custom:Save_cables", {
     // 1. Add coordinates when placed
     onPlace(event) {
-      const { block } = event;
-      const { x, y, z } = block.location;
+      const {block} = event;
+      const {x, y, z} = block.location;
       const dimensionId = block.dimension.id;
-
+      
+      
+      const facing =
+        block.permutation.getState("minecraft:facing_direction") ??
+        block.permutation.getState("minecraft:cardinal_direction");
+      
+      const offset = DIR_OFFSETS[facing];
       const coords = getSavedCoords();
+      
+      if (offset) {
+        for (const coord of coords) {
+          if (
+            coord.dimension === dimensionId &&
+            coord.x === x + offset.dx &&
+            coord.y === y + offset.dy &&
+            coord.z === z + offset.dz
+          ) {
+            world.sendMessage(`1234567890`);
+          }
+        }
+      }
       coords.push({x, y, z, dimension: dimensionId, Length:{x, y, z}});
       saveCoords(coords);
 
