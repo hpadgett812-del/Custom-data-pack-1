@@ -1,4 +1,4 @@
-import {system, world} from "@minecraft/server";
+import {system, world, CommandPermissionLevel, CustomCommandParamType } from "@minecraft/server";
 
 const CHANNELS = [
   { input: (b) => b.north(), exitState: "custom:out_south", inputState: "custom:out_north" },
@@ -199,3 +199,95 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
   });
 });
 
+/*
+ *
+ *
+ * 
+*/
+
+system.beforeEvents.startup.subscribe(({ itemComponentRegistry }) => {
+  itemComponentRegistry.registerCustomComponent("custom:lightning_wand", {
+    // Runs when right-clicking with the item
+    onUse(event) {
+      const { source } = event; // The player using the item
+      source.dimension.spawnEntity("minecraft:lightning_bolt", source.location);
+    },
+    // Runs when hitting a mob/player with the item
+    onHitEntity(event) {
+      const { hitEntity } = event;
+      hitEntity.setOnFire(5, true);
+    },
+    // Runs when finishing eating a food item
+    onConsume(event) {
+      event.source.addEffect("speed", 200, { amplifier: 1 });
+    }
+  });
+});
+
+/*
+ *
+ *
+ * 
+*/
+
+//Available item hooks: onUse, onUseOn, onCompleteUse, onConsume, onHitEntity, onMineBlock, onBeforeDurabilityDamage
+system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
+  customCommandRegistry.registerCommand(
+    {
+      name: "custom:heal",
+      description: "Restores health to a player",
+      permissionLevel: CommandPermissionLevel.GameDirectors, // Requires operator/cheats
+      mandatoryParameters: [
+        { name: "target", type: CustomCommandParamType.PlayerSelector }
+      ]
+    },
+    (origin, targets) => {
+      // Runs on the main thread when /custom:heal is executed
+      system.run(() => {
+        for (const player of targets) {
+          const health = player.getComponent("minecraft:health");
+          health?.resetToMaxValue();
+          player.sendMessage("§aYou have been healed!");
+        }
+      });
+    }
+  );
+});
+
+/*
+ *
+ *
+ * 
+*/
+
+system.beforeEvents.startup.subscribe(({ dimensionRegistry }) => {
+  dimensionRegistry.registerDimension("custom:void_arena");
+});
+
+/*
+ *
+ *
+ * 
+*/
+
+system.beforeEvents.startup.subscribe(({ worldClockRegistry }) => {
+  worldClockRegistry.registerClock("custom:arena_clock", {
+    // Configure custom tick rate or time markers
+  });
+});
+
+/*
+ *
+ *
+ * 
+*/
+
+system.beforeEvents.startup.subscribe(({
+  blockComponentRegistry,
+  itemComponentRegistry,
+  customCommandRegistry
+}) => {
+  blockComponentRegistry.registerCustomComponent("custom:my_block", { /* ... */ });
+  itemComponentRegistry.registerCustomComponent("custom:my_item", { /* ... */ });
+  customCommandRegistry.registerCommand(/* ... */);
+});
