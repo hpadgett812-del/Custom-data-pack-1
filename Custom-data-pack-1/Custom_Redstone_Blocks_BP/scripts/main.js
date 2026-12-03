@@ -1,4 +1,5 @@
 import {system, world, CommandPermissionLevel, CustomCommandParamType } from "@minecraft/server";
+import { DebugLine, DebugBox, debugDrawer } from "@minecraft/debug-utilities";
 
 const CHANNELS = [
   { input: (b) => b.north(), output: (b) => b.south() },
@@ -57,6 +58,42 @@ function saveCoords(coordsList) {
 function getBlockKey(block) {
   const { x, y, z } = block.location;
   return `num_${block.dimension.id}_${x}_${y}_${z}`;
+}
+
+function renderCableDebugShapes(coords) {
+  // Clear previous shapes before redrawing updated segments
+  debugDrawer.removeAll();
+
+  for (const coord of coords) {
+    const start = { x: coord.x + 0.5, y: coord.y + 0.5, z: coord.z + 0.5 };
+    const end = {
+      x: coord.Length.x + 0.5,
+      y: coord.Length.y + 0.5,
+      z: coord.Length.z + 0.5
+    };
+
+    // Draw a glowing line connecting start to Length
+    const line = new DebugLine(start, end);
+    line.color = { red: 0, green: 1, blue: 0.4 };
+    debugDrawer.addShape(line);
+
+    // Draw a bounding box around the entire segment span
+    const min = {
+      x: Math.min(coord.x, coord.Length.x),
+      y: Math.min(coord.y, coord.Length.y),
+      z: Math.min(coord.z, coord.Length.z)
+    };
+    const size = {
+      x: Math.abs(coord.Length.x - coord.x) + 1,
+      y: Math.abs(coord.Length.y - coord.y) + 1,
+      z: Math.abs(coord.Length.z - coord.z) + 1
+    };
+
+    const box = new DebugBox(min);
+    box.bound = size;
+    box.color = { red: 0.2, green: 0.8, blue: 1 };
+    debugDrawer.addShape(box);
+  }
 }
 
 /*
@@ -175,14 +212,18 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 
         for (const coord of coords) {
           if (coord.dimension !== dimensionId) continue;
+          const X2 = coord.Length.x// + x;
+          const Y2 = coord.Length.y// + y;
+          const Z2 = coord.Length.z// + z;
 
-          const inRangeX = targetX >= Math.min(coord.x, coord.Length.x) && targetX <= Math.max(coord.x, coord.Length.x);
-          const inRangeY = targetY >= Math.min(coord.y, coord.Length.y) && targetY <= Math.max(coord.y, coord.Length.y);
-          const inRangeZ = targetZ >= Math.min(coord.z, coord.Length.z) && targetZ <= Math.max(coord.z, coord.Length.z);
+          const inRangeX = targetX >= Math.min(coord.x, X2) && targetX <= Math.max(coord.x, X2);
+          const inRangeY = targetY >= Math.min(coord.y, Y2) && targetY <= Math.max(coord.y, Y2);
+          const inRangeZ = targetZ >= Math.min(coord.z, Z2) && targetZ <= Math.max(coord.z, Z2);
 
           if (inRangeX && inRangeY && inRangeZ) {
             world.sendMessage("Test-1");
-            coord.Length = { x, y, z };
+            // coord.Length = {coord.x - x, coord.y - y, coord.x - z};
+            coord.Length = {x, y, z};
             extended = false;
             break;
           }
@@ -190,8 +231,9 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
       }
       
       if (extended) {
-        coords.push({ x, y, z, dimension: dimensionId, Length: { x, y, z } });
+        coords.push({ x, y, z, dimension: dimensionId, Length: { 0, 0, 0 } });
       }
+      renderCableDebugShapes(coords)
       saveCoords(coords);
       
       world.sendMessage(`${coords}`);
