@@ -164,7 +164,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
       const dimensionId = block.dimension.id;
 
       const coords = getSavedCoords();
-      coords.push({ x, y, z, dimension: dimensionId });
+      coords.push({ x, y, z, dimension: dimensionId, Length: {x, y, z} });
       renderCableBeam(coords)
       saveCoords(coords);
 
