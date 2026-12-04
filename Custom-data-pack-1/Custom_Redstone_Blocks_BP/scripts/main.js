@@ -1,5 +1,5 @@
 import {system, world, CommandPermissionLevel, CustomCommandParamType } from "@minecraft/server";
-import { DebugLine, DebugBox, debugDrawer } from "@minecraft/debug-utilities";
+import { DebugArrow, DebugText, debugDrawer } from "@minecraft/debug-utilities";
 
 const CHANNELS = [
   { input: (b) => b.north(), output: (b) => b.south() },
