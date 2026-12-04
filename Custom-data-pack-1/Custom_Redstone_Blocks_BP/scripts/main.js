@@ -231,7 +231,8 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
       }
       
       if (extended) {
-        coords.push({ x, y, z, dimension: dimensionId, Length: {x:0, y:0, z:0} });
+        //coords.push({ x, y, z, dimension: dimensionId, Length: {x:0, y:0, z:0} });
+        coords.push({ x, y, z, dimension: dimensionId, Length: {x, y, z} });
       }
       renderCableDebugShapes(coords)
       saveCoords(coords);
