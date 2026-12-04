@@ -25,6 +25,11 @@ function getKey(block) {
   return `${block.dimension.id}_${x}_${y}_${z}`;
 }
 
+function getStep(from, to) {
+  const diff = to - from;
+  return diff === 0 ? 0 : Math.sign(diff); // Always clean -1, 0, or +1 (never -0)
+}
+
 function getPower(block) {
   if (!block) return 0;
   // For redstone_wire, read its exact signal state directly so we don't misread block power
@@ -86,12 +91,12 @@ function renderCableBeam(coords) {
 }
 
 // Refresh every 10 ticks (0.5 seconds)
-// system.runInterval(() => {
-//   const coords = getSavedCoords();
-//   if (coords.length > 0) {
-//     renderCableBeam(coords);
-//   }
-// }, 10);
+system.runInterval(() => {
+  const coords = getSavedCoords();
+  if (coords.length > 0) {
+    renderCableBeam(coords);
+  }
+}, 10);
 
 /*
  *
@@ -242,15 +247,69 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 
     // 2. Remove coordinates when broken so the list stays clean
     onPlayerBreak(event) {
+      // Inside onPlayerBreak(event):
       const { block } = event;
-      const { x, y, z } = block.location;
+      const { x: targetX, y: targetY, z: targetZ } = block.location;
       const dimensionId = block.dimension.id;
+      const coords = getSavedCoords();
 
-      const coords = getSavedCoords().filter(
-        (pos) => !(pos.x == x && pos.y == y && pos.z == z && pos.dimension == dimensionId)
-      );
-      renderCableBeam(coords)
+      for (let i = 0; i < coords.length; i++) {
+        const coord = coords[i];
+        if (coord.dimension !== dimensionId) continue;
+
+        const minX = Math.min(coord.x, coord.Length.x);
+        const maxX = Math.max(coord.x, coord.Length.x);
+        const minY = Math.min(coord.y, coord.Length.y);
+        const maxY = Math.max(coord.y, coord.Length.y);
+        const minZ = Math.min(coord.z, coord.Length.z);
+        const maxZ = Math.max(coord.z, coord.Length.z);
+
+        const onSegment =
+          targetX >= minX && targetX <= maxX &&
+          targetY >= minY && targetY <= maxY &&
+          targetZ >= minZ && targetZ <= maxZ;
+        if (!onSegment) continue;
+
+        const isStart = targetX === coord.x && targetY === coord.y && targetZ === coord.z;
+        const isEnd = targetX === coord.Length.x && targetY === coord.Length.y && targetZ === coord.Length.z;
+
+        const stepX = getStep(coord.x, coord.Length.x);
+        const stepY = getStep(coord.y, coord.Length.y);
+        const stepZ = getStep(coord.z, coord.Length.z);
+
+        if (isStart && isEnd) {
+          coords.splice(i, 1);
+        } else if (isStart) {
+          coord.x += stepX;
+          coord.y += stepY;
+          coord.z += stepZ;
+        } else if (isEnd) {
+          coord.Length.x -= stepX;
+          coord.Length.y -= stepY;
+          coord.Length.z -= stepZ;
+        } else {
+          const originalEnd = { x: coord.Length.x, y: coord.Length.y, z: coord.Length.z };
+
+          coord.Length = {
+            x: targetX - stepX,
+            y: targetY - stepY,
+            z: targetZ - stepZ
+          };
+
+          coords.push({
+            x: targetX + stepX,
+            y: targetY + stepY,
+            z: targetZ + stepZ,
+            dimension: dimensionId,
+            Length: originalEnd
+          });
+        }
+
+        break;
+      }
+
       saveCoords(coords);
+      renderCableBeam(coords);
 
       world.sendMessage(`§cRemoved block at ${x}, ${y}, ${z} (Total: ${coords.length})`);
     }
