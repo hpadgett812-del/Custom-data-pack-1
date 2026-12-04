@@ -60,11 +60,10 @@ function getBlockKey(block) {
   return `num_${block.dimension.id}_${x}_${y}_${z}`;
 }
 
-function renderCableDebugShapes(coords) {
-  // Clear previous shapes before redrawing updated segments
+function renderCableOverlay(coords) {
   debugDrawer.removeAll();
 
-  for (const coord of coords) {
+  coords.forEach((coord, index) => {
     const start = { x: coord.x + 0.5, y: coord.y + 0.5, z: coord.z + 0.5 };
     const end = {
       x: coord.Length.x + 0.5,
@@ -72,28 +71,20 @@ function renderCableDebugShapes(coords) {
       z: coord.Length.z + 0.5
     };
 
-    // Draw a glowing line connecting start to Length
-    const line = new DebugLine(start, end);
-    line.color = { red: 0, green: 1, blue: 0.4 };
-    debugDrawer.addShape(line);
+    // 1. Directional arrow showing cable flow from start -> Length
+    const arrow = new DebugArrow(start, end);
+    arrow.color = { red: 0.1, green: 0.9, blue: 0.4 };
+    arrow.headLength = 0.35;
+    arrow.headRadius = 0.15;
+    debugDrawer.addShape(arrow);
 
-    // Draw a bounding box around the entire segment span
-    const min = {
-      x: Math.min(coord.x, coord.Length.x),
-      y: Math.min(coord.y, coord.Length.y),
-      z: Math.min(coord.z, coord.Length.z)
-    };
-    const size = {
-      x: Math.abs(coord.Length.x - coord.x) + 1,
-      y: Math.abs(coord.Length.y - coord.y) + 1,
-      z: Math.abs(coord.Length.z - coord.z) + 1
-    };
-
-    const box = new DebugBox(min);
-    box.bound = size;
-    box.color = { red: 0.2, green: 0.8, blue: 1 };
-    debugDrawer.addShape(box);
-  }
+    // 2. Floating 3D label above the start block
+    const label = new DebugText(
+      { x: coord.x + 0.5, y: coord.y + 1.3, z: coord.z + 0.5 },
+      `§aCable #${index + 1}`
+    );
+    debugDrawer.addShape(label);
+  });
 }
 
 /*
@@ -168,6 +159,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 
       const coords = getSavedCoords();
       coords.push({ x, y, z, dimension: dimensionId });
+      renderCableOverlay(coords)
       saveCoords(coords);
 
       world.sendMessage(`§aSaved block at ${x}, ${y}, ${z} (Total: ${coords.length})`);
@@ -182,6 +174,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
       const coords = getSavedCoords().filter(
         (pos) => !(pos.x == x && pos.y == y && pos.z == z && pos.dimension == dimensionId)
       );
+      renderCableOverlay(coords)
       saveCoords(coords);
 
       world.sendMessage(`§cRemoved block at ${x}, ${y}, ${z} (Total: ${coords.length})`);
@@ -234,7 +227,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
         //coords.push({ x, y, z, dimension: dimensionId, Length: {x:0, y:0, z:0} });
         coords.push({ x, y, z, dimension: dimensionId, Length: {x, y, z} });
       }
-      renderCableDebugShapes(coords)
+      renderCableOverlay(coords)
       saveCoords(coords);
       
       world.sendMessage(`${coords}`);
@@ -250,6 +243,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
       const coords = getSavedCoords().filter(
         (pos) => !(pos.x == x && pos.y == y && pos.z == z && pos.dimension == dimensionId)
       );
+      renderCableOverlay(coords)
       saveCoords(coords);
 
       world.sendMessage(`§cRemoved block at ${x}, ${y}, ${z} (Total: ${coords.length})`);
