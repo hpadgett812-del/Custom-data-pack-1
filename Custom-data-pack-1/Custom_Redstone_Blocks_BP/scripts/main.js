@@ -1,5 +1,5 @@
 import {system, world, CommandPermissionLevel, CustomCommandParamType } from "@minecraft/server";
-import { DebugArrow, DebugText, debugDrawer } from "@minecraft/debug-utilities";
+//import { DebugArrow, DebugText, debugDrawer } from "@minecraft/debug-utilities";
 
 const CHANNELS = [
   { input: (b) => b.north(), output: (b) => b.south() },
@@ -60,32 +60,38 @@ function getBlockKey(block) {
   return `num_${block.dimension.id}_${x}_${y}_${z}`;
 }
 
-function renderCableOverlay(coords) {
-  debugDrawer.removeAll();
+function renderCableBeam(coords) {
+  for (const coord of coords) {
+    const dimension = world.getDimension(coord.dimension);
 
-  coords.forEach((coord, index) => {
-    const start = { x: coord.x + 0.5, y: coord.y + 0.5, z: coord.z + 0.5 };
-    const end = {
-      x: coord.Length.x + 0.5,
-      y: coord.Length.y + 0.5,
-      z: coord.Length.z + 0.5
-    };
+    // Step smoothly from start {x, y, z} to end {Length} in 0.5-block increments
+    const dx = coord.Length.x - coord.x;
+    const dy = coord.Length.y - coord.y;
+    const dz = coord.Length.z - coord.z;
+    const steps = Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) * 2;
 
-    // 1. Directional arrow showing cable flow from start -> Length
-    const arrow = new DebugArrow(start, end);
-    arrow.color = { red: 0.1, green: 0.9, blue: 0.4 };
-    arrow.headLength = 0.35;
-    arrow.headRadius = 0.15;
-    debugDrawer.addShape(arrow);
+    for (let i = 0; i <= steps; i++) {
+      const t = steps === 0 ? 0 : i / steps;
+      const px = coord.x + dx * t + 0.5;
+      const py = coord.y + dy * t + 1.15; // Floats cleanly just above the cable
+      const pz = coord.z + dz * t + 0.5;
 
-    // 2. Floating 3D label above the start block
-    const label = new DebugText(
-      { x: coord.x + 0.5, y: coord.y + 1.3, z: coord.z + 0.5 },
-      `§aCable #${index + 1}`
-    );
-    debugDrawer.addShape(label);
-  });
+      try {
+        dimension.spawnParticle("minecraft:endrod", { x: px, y: py, z: pz });
+      } catch {
+        // Ignore if chunk is unloaded
+      }
+    }
+  }
 }
+
+// Refresh every 10 ticks (0.5 seconds)
+// system.runInterval(() => {
+//   const coords = getSavedCoords();
+//   if (coords.length > 0) {
+//     renderCableBeam(coords);
+//   }
+// }, 10);
 
 /*
  *
@@ -159,7 +165,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 
       const coords = getSavedCoords();
       coords.push({ x, y, z, dimension: dimensionId });
-      renderCableOverlay(coords)
+      renderCableBeam(coords)
       saveCoords(coords);
 
       world.sendMessage(`§aSaved block at ${x}, ${y}, ${z} (Total: ${coords.length})`);
@@ -174,7 +180,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
       const coords = getSavedCoords().filter(
         (pos) => !(pos.x == x && pos.y == y && pos.z == z && pos.dimension == dimensionId)
       );
-      renderCableOverlay(coords)
+      renderCableBeam(coords)
       saveCoords(coords);
 
       world.sendMessage(`§cRemoved block at ${x}, ${y}, ${z} (Total: ${coords.length})`);
@@ -227,7 +233,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
         //coords.push({ x, y, z, dimension: dimensionId, Length: {x:0, y:0, z:0} });
         coords.push({ x, y, z, dimension: dimensionId, Length: {x, y, z} });
       }
-      renderCableOverlay(coords)
+      renderCableBeam(coords)
       saveCoords(coords);
       
       world.sendMessage(`${coords}`);
@@ -243,7 +249,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
       const coords = getSavedCoords().filter(
         (pos) => !(pos.x == x && pos.y == y && pos.z == z && pos.dimension == dimensionId)
       );
-      renderCableOverlay(coords)
+      renderCableBeam(coords)
       saveCoords(coords);
 
       world.sendMessage(`§cRemoved block at ${x}, ${y}, ${z} (Total: ${coords.length})`);
