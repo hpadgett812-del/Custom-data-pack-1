@@ -65,6 +65,69 @@ function getBlockKey(block) {
   return `num_${block.dimension.id}_${x}_${y}_${z}`;
 }
 
+// Stores { nsDir: 0 | 1 | 2, ewDir: 0 | 1 | 2 } per block coordinate
+// 0 = Idle, 1 = Side[1] -> Side[0] (Power_left), 2 = Side[0] -> Side[1] (Power_right)
+const blockStates = new Map();
+
+function getKey(block) {
+  const { x, y, z } = block.location;
+  return `${block.dimension.id}_${x}_${y}_${z}`;
+}
+
+// Equivalent to reading Redstone[0] / Redstone[1]
+function getSidePower(block) {
+  if (!block) return 0;
+  if (block.typeId === "minecraft:redstone_wire") {
+    return block.permutation.getState("redstone_signal") ?? 0;
+  }
+  return block.getRedstonePower() ?? 0;
+}
+
+// Equivalent to Power_left / Power_right
+function setSidePower(block, power) {
+  if (!block || block.typeId !== "minecraft:redstone_wire") return;
+  const clamped = Math.max(0, Math.min(15, power));
+  const perm = block.permutation;
+  if ((perm.getState("redstone_signal") ?? 0) !== clamped) {
+    block.setPermutation(perm.withState("redstone_signal", clamped));
+  }
+}
+
+// Runs your exact Game Lab draw() state machine on one 2-sided axis [side0, side1]
+function updateAxis(side0, side1, dir) {
+  const r0 = getSidePower(side0); // Redstone[0]
+  const r1 = getSidePower(side1); // Redstone[1]
+
+  // 1. Direction == 2 (side0 -> side1): input dropped below output, pull side1 down!
+  if (r0 < r1 && dir === 2) {
+    setSidePower(side1, r0); // Power_right(2)
+    if (r0 < 1) dir = 0;
+  }
+  // 2. Direction == 1 (side1 -> side0): input dropped below output, pull side0 down!
+  else if (r1 < r0 && dir === 1) {
+    setSidePower(side0, r1); // Power_left(2)
+    if (r1 < 1) dir = 0;
+  }
+  // 3. Idle or rising signal on side1 -> lock Direction = 1 and push to side0
+  else if (r1 > r0) {
+    setSidePower(side0, r1); // Power_left(1)
+    dir = 1;
+  }
+  // 4. Idle or rising signal on side0 -> lock Direction = 2 and push to side1
+  else if (r0 > r1) {
+    setSidePower(side1, r0); // Power_right(1)
+    dir = 2;
+  }
+
+  return dir;
+}
+
+
+
+
+
+
+
 function renderCableBeam(coords) {
   for (const coord of coords) {
     const dimension = world.getDimension(coord.dimension);
@@ -344,54 +407,19 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
     onTick(event) {
       const { block } = event;
       const key = getKey(block);
+      const state = blockStates.get(key) ?? { nsDir: 0, ewDir: 0 };
 
-      const n = block.north();
-      const s = block.south();
-      const e = block.east();
-      const w = block.west();
+      // Axis 1: North (Redstone[0]) <-> South (Redstone[1])
+      state.nsDir = updateAxis(block.north(), block.south(), state.nsDir);
 
-      const pN = getPower(n);
-      const pS = getPower(s);
-      const pE = getPower(e);
-      const pW = getPower(w);
+      // Axis 2: West (Redstone[0]) <-> East (Redstone[1])
+      state.ewDir = updateAxis(block.west(), block.east(), state.ewDir);
 
-      let flow = activeFlow.get(key) ?? null;
-
-      // 1. If a flow direction is already locked in, keep following it until its input hits 0
-      if (flow === "N_TO_S") {
-        if (pN > 0) { setWirePower(s, pN); return; }
-        setWirePower(s, 0);
-        activeFlow.delete(key);
-        return;
-      }
-      if (flow === "S_TO_N") {
-        if (pS > 0) { setWirePower(n, pS); return; }
-        setWirePower(n, 0);
-        activeFlow.delete(key);
-        return;
-      }
-      if (flow === "E_TO_W") {
-        if (pE > 0) { setWirePower(w, pE); return; }
-        setWirePower(w, 0);
-        activeFlow.delete(key);
-        return;
-      }
-      if (flow === "W_TO_E") {
-        if (pW > 0) { setWirePower(e, pW); return; }
-        setWirePower(e, 0);
-        activeFlow.delete(key);
-        return;
-      }
-
-      // 2. Otherwise, check if a new input just turned on and lock that direction
-      if (pN > 0) { activeFlow.set(key, "N_TO_S"); setWirePower(s, pN); }
-      else if (pS > 0) { activeFlow.set(key, "S_TO_N"); setWirePower(n, pS); }
-      else if (pE > 0) { activeFlow.set(key, "E_TO_W"); setWirePower(w, pE); }
-      else if (pW > 0) { activeFlow.set(key, "W_TO_E"); setWirePower(e, pW); }
+      blockStates.set(key, state);
     },
 
     onPlayerBreak(event) {
-      activeFlow.delete(getKey(event.block));
+      blockStates.delete(getKey(event.block));
     }
   });
 });
