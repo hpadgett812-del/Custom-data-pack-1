@@ -17,55 +17,6 @@ const DIR_OFFSETS = {
   down:  { dx: 0,  dy: -1, dz: 0  }
 };
 
-// Tracks active direction per block ("north_to_south", "south_to_north", "east_to_west", "west_to_east", or null)
-const activeFlow = new Map();
-
-function getKey(block) {
-  const { x, y, z } = block.location;
-  return `${block.dimension.id}_${x}_${y}_${z}`;
-}
-
-function getStep(from, to) {
-  const diff = to - from;
-  return diff === 0 ? 0 : Math.sign(diff); // Always clean -1, 0, or +1 (never -0)
-}
-
-function getPower(block) {
-  if (!block) return 0;
-  // For redstone_wire, read its exact signal state directly so we don't misread block power
-  if (block.typeId === "minecraft:redstone_wire") {
-    return block.permutation.getState("redstone_signal") ?? 0;
-  }
-  return block.getRedstonePower() ?? 0;
-}
-
-function setWirePower(block, power) {
-  if (!block || block.typeId !== "minecraft:redstone_wire") return;
-  const perm = block.permutation;
-  const current = perm.getState("redstone_signal") ?? 0;
-  if (current !== power) {
-    block.setPermutation(perm.withState("redstone_signal", power));
-  }
-}
-
-// Helper: Load all saved coordinates from the world file
-function getSavedCoords() {
-  const raw = world.getDynamicProperty(STORAGE_KEY);
-  return raw ? JSON.parse(raw) : [];
-}
-
-// Helper: Save the updated list back to the world file
-function saveCoords(coordsList) {
-  world.setDynamicProperty(STORAGE_KEY, JSON.stringify(coordsList));
-}
-
-// Helper to build a unique key per block location
-function getBlockKey(block) {
-  const { x, y, z } = block.location;
-  return `num_${block.dimension.id}_${x}_${y}_${z}`;
-}
-
-// Stores { nsDir: 0 | 1 | 2, ewDir: 0 | 1 | 2 } per block coordinate
 // 0 = Idle, 1 = Side[1] -> Side[0] (Power_left), 2 = Side[0] -> Side[1] (Power_right)
 const blockStates = new Map();
 
@@ -74,7 +25,6 @@ function getKey(block) {
   return `${block.dimension.id}_${x}_${y}_${z}`;
 }
 
-// Equivalent to reading Redstone[0] / Redstone[1]
 function getSidePower(block) {
   if (!block) return 0;
   if (block.typeId === "minecraft:redstone_wire") {
@@ -83,39 +33,31 @@ function getSidePower(block) {
   return block.getRedstonePower() ?? 0;
 }
 
-// Equivalent to Power_left / Power_right
-function setSidePower(block, power) {
+// mode 1 = Turn ON side (set to power), mode 2 = Turn OFF side (set to 0)
+function setSideState(block, mode, power = 0) {
   if (!block || block.typeId !== "minecraft:redstone_wire") return;
-  const clamped = Math.max(0, Math.min(15, power));
+  const targetSignal = mode === 1 ? Math.max(0, Math.min(15, power)) : 0;
   const perm = block.permutation;
-  if ((perm.getState("redstone_signal") ?? 0) !== clamped) {
-    block.setPermutation(perm.withState("redstone_signal", clamped));
+  if ((perm.getState("redstone_signal") ?? 0) !== targetSignal) {
+    block.setPermutation(perm.withState("redstone_signal", targetSignal));
   }
 }
 
-// Runs your exact Game Lab draw() state machine on one 2-sided axis [side0, side1]
 function updateAxis(side0, side1, dir) {
   const r0 = getSidePower(side0); // Redstone[0]
   const r1 = getSidePower(side1); // Redstone[1]
 
-  // 1. Direction == 2 (side0 -> side1): input dropped below output, pull side1 down!
   if (r0 < r1 && dir === 2) {
-    setSidePower(side1, r0); // Power_right(2)
+    setSideState(side1, 2); // Power_right(2) -> Turn OFF side1
     if (r0 < 1) dir = 0;
-  }
-  // 2. Direction == 1 (side1 -> side0): input dropped below output, pull side0 down!
-  else if (r1 < r0 && dir === 1) {
-    setSidePower(side0, r1); // Power_left(2)
+  } else if (r1 < r0 && dir === 1) {
+    setSideState(side0, 2); // Power_left(2) -> Turn OFF side0
     if (r1 < 1) dir = 0;
-  }
-  // 3. Idle or rising signal on side1 -> lock Direction = 1 and push to side0
-  else if (r1 > r0) {
-    setSidePower(side0, r1); // Power_left(1)
+  } else if (r1 > r0) {
+    setSideState(side0, 1, r1); // Power_left(1) -> Turn ON side0
     dir = 1;
-  }
-  // 4. Idle or rising signal on side0 -> lock Direction = 2 and push to side1
-  else if (r0 > r1) {
-    setSidePower(side1, r0); // Power_right(1)
+  } else if (r0 > r1) {
+    setSideState(side1, 1, r0); // Power_right(1) -> Turn ON side1
     dir = 2;
   }
 
@@ -409,10 +351,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
       const key = getKey(block);
       const state = blockStates.get(key) ?? { nsDir: 0, ewDir: 0 };
 
-      // Axis 1: North (Redstone[0]) <-> South (Redstone[1])
       state.nsDir = updateAxis(block.north(), block.south(), state.nsDir);
-
-      // Axis 2: West (Redstone[0]) <-> East (Redstone[1])
       state.ewDir = updateAxis(block.west(), block.east(), state.ewDir);
 
       blockStates.set(key, state);
