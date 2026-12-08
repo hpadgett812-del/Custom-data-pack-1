@@ -1,8 +1,13 @@
 import {system, world, CommandPermissionLevel, CustomCommandParamType } from "@minecraft/server";
 //import { DebugArrow, DebugText, debugDrawer } from "@minecraft/debug-utilities";
 
+const CHANNELS = [
+  { input: (b) => b.north(), output: (b) => b.south() },
+  { input: (b) => b.south(), output: (b) => b.north() },
+  { input: (b) => b.east(),  output: (b) => b.west()  },
+  { input: (b) => b.west(),  output: (b) => b.east()  }
+];
 const STORAGE_KEY = "custom:saved_cable_coords";
-
 const DIR_OFFSETS = {
   north: { dx: 0,  dy: 0,  dz: -1 },
   south: { dx: 0,  dy: 0,  dz: 1  },
@@ -86,14 +91,17 @@ function updateAxis(side0, side1, dir) {
   return dir;
 }
 
-// ============================================================================
-// PARTICLE BEAM RENDERER (Education Edition Safe)
-// ============================================================================
+/*
+ *
+ *
+ *
+*/
 
 function renderCableBeam(coords) {
   for (const coord of coords) {
     const dimension = world.getDimension(coord.dimension);
 
+    // Step smoothly from start {x, y, z} to end {Length} in 0.5-block increments
     const dx = coord.Length.x - coord.x;
     const dy = coord.Length.y - coord.y;
     const dz = coord.Length.z - coord.z;
@@ -102,18 +110,19 @@ function renderCableBeam(coords) {
     for (let i = 0; i <= steps; i++) {
       const t = steps === 0 ? 0 : i / steps;
       const px = coord.x + dx * t + 0.5;
-      const py = coord.y + dy * t + 1.15;
+      const py = coord.y + dy * t + 1.15; // Floats cleanly just above the cable
       const pz = coord.z + dz * t + 0.5;
 
       try {
         dimension.spawnParticle("minecraft:endrod", { x: px, y: py, z: pz });
       } catch {
-        // Ignore unloaded chunks
+        // Ignore if chunk is unloaded
       }
     }
   }
 }
 
+// Refresh every 10 ticks (0.5 seconds)
 system.runInterval(() => {
   const coords = getSavedCoords();
   if (coords.length > 0) {
@@ -124,7 +133,7 @@ system.runInterval(() => {
 /*
  *
  *
- * 
+ *
 */
 
 // ============================================================================
@@ -384,7 +393,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 /*
  *
  *
- * 
+ *
 */
 
 // system.beforeEvents.startup.subscribe(({ itemComponentRegistry }) => {
@@ -423,21 +432,18 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 // // onHitEntity({ itemStack, attackingEntity, hitEntity, hadEffect })         // melee hit on an entity
 // // onMineBlock({ itemStack, source, block, minedBlockPermutation })          // finished breaking a block with the item
 // // onBeforeDurabilityDamage({ itemStack, attackingEntity, hitEntity, durabilityDamage }) // modify event.durabilityDamage
-
-  // ==========================================================================
-  // CUSTOM SLASH COMMANDS
-  // ==========================================================================
-
+system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
   customCommandRegistry.registerCommand(
     {
       name: "custom:heal",
       description: "Restores health to a player",
-      permissionLevel: CommandPermissionLevel.GameDirectors,
+      permissionLevel: CommandPermissionLevel.GameDirectors, // Requires operator/cheats
       mandatoryParameters: [
         { name: "target", type: CustomCommandParamType.PlayerSelector }
       ]
     },
     (origin, targets) => {
+      // Runs on the main thread when /custom:heal is executed
       system.run(() => {
         for (const player of targets) {
           const health = player.getComponent("minecraft:health");
@@ -447,25 +453,19 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
       });
     }
   );
-
   customCommandRegistry.registerCommand(
     {
-      name: "custom:coords",
-      description: "Lists all saved cable coordinates",
-      permissionLevel: CommandPermissionLevel.GameDirectors
+      name: "custom:coords"
     },
-    (origin) => {
+    (origin, targets) => {
+      // Runs on the main thread when /custom:coords is executed
       system.run(() => {
         const coords = getSavedCoords();
-        const msg = `§eSaved Cables (${coords.length}):§r ${JSON.stringify(coords)}`;
-        if (origin.sourceEntity) {
-          origin.sourceEntity.sendMessage(msg);
-        } else {
-          world.sendMessage(msg);
-        }
+        player.sendMessage(`${coords}`);
       });
     }
   );
+
 });
 
 // /*
