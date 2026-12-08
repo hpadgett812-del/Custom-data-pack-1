@@ -70,19 +70,24 @@ function setSideState(block, mode, power = 0) {
   }
 }
 
+// Runs your exact Game Lab draw() state machine on one 2-sided axis [side0, side1]
 function updateAxis(side0, side1, dir) {
   const r0 = getSidePower(side0); // Redstone[0]
   const r1 = getSidePower(side1); // Redstone[1]
 
+  // 1. Direction == 2 (side0 -> side1): input dropped below output, pull side1 down!
   if (r0 < r1 && dir === 2) {
     setSideState(side1, 2); // Power_right(2) -> Turn OFF side1
     if (r0 < 1) dir = 0;
+  // 2. Direction == 1 (side1 -> side0): input dropped below output, pull side0 down!
   } else if (r1 < r0 && dir === 1) {
     setSideState(side0, 2); // Power_left(2) -> Turn OFF side0
     if (r1 < 1) dir = 0;
+  // 3. Idle or rising signal on side1 -> lock Direction = 1 and push to side0
   } else if (r1 > r0) {
     setSideState(side0, 1, r1); // Power_left(1) -> Turn ON side0
     dir = 1;
+  // 4. Idle or rising signal on side0 -> lock Direction = 2 and push to side1
   } else if (r0 > r1) {
     setSideState(side1, 1, r0); // Power_right(1) -> Turn ON side1
     dir = 2;
@@ -378,7 +383,10 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
       const key = getKey(block);
       const state = blockStates.get(key) ?? { nsDir: 0, ewDir: 0 };
 
+      // Axis 1: North (Redstone[0]) <-> South (Redstone[1])
       state.nsDir = updateAxis(block.north(), block.south(), state.nsDir);
+
+      // Axis 2: West (Redstone[0]) <-> East (Redstone[1])
       state.ewDir = updateAxis(block.west(), block.east(), state.ewDir);
 
       blockStates.set(key, state);
@@ -433,35 +441,42 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 // // onMineBlock({ itemStack, source, block, minedBlockPermutation })          // finished breaking a block with the item
 // // onBeforeDurabilityDamage({ itemStack, attackingEntity, hitEntity, durabilityDamage }) // modify event.durabilityDamage
 system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
+  // customCommandRegistry.registerCommand(
+  //   {
+  //     name: "custom:heal",
+  //     description: "Restores health to a player",
+  //     permissionLevel: CommandPermissionLevel.GameDirectors, // Requires operator/cheats
+  //     mandatoryParameters: [
+  //       { name: "target", type: CustomCommandParamType.PlayerSelector }
+  //     ]
+  //   },
+  //   (origin, targets) => {
+  //     // Runs on the main thread when /custom:heal is executed
+  //     system.run(() => {
+  //       for (const player of targets) {
+  //         const health = player.getComponent("minecraft:health");
+  //         health?.resetToMaxValue();
+  //         player.sendMessage("§aYou have been healed!");
+  //       }
+  //     });
+  //   }
+  // );
   customCommandRegistry.registerCommand(
     {
-      name: "custom:heal",
-      description: "Restores health to a player",
-      permissionLevel: CommandPermissionLevel.GameDirectors, // Requires operator/cheats
-      mandatoryParameters: [
-        { name: "target", type: CustomCommandParamType.PlayerSelector }
-      ]
-    },
-    (origin, targets) => {
-      // Runs on the main thread when /custom:heal is executed
-      system.run(() => {
-        for (const player of targets) {
-          const health = player.getComponent("minecraft:health");
-          health?.resetToMaxValue();
-          player.sendMessage("§aYou have been healed!");
-        }
-      });
-    }
-  );
-  customCommandRegistry.registerCommand(
-    {
-      name: "custom:coords"
+      name: "custom:coords",
+      description: "Lists all saved cable coordinates",
+      permissionLevel: CommandPermissionLevel.GameDirectors
     },
     (origin, targets) => {
       // Runs on the main thread when /custom:coords is executed
       system.run(() => {
         const coords = getSavedCoords();
-        player.sendMessage(`${coords}`);
+        const msg = `§eSaved Cables (${coords.length}):§r ${JSON.stringify(coords)}`;
+        if (origin.sourceEntity) {
+          origin.sourceEntity.sendMessage(msg);
+        } else {
+          world.sendMessage(msg);
+        }
       });
     }
   );
