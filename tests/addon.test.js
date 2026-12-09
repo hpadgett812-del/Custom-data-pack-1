@@ -29,7 +29,7 @@ test("All BP and RP JSON files are valid and non-empty", () => {
 });
 
 // ============================================================================
-// 2. TEST PASSTHROUGH STATE MACHINE (Turn-On / Turn-Off / Anti-Loop)
+// 2. TEST PERMUTATION-BASED PASSTHROUGH STATE MACHINE (stepGameLabAxis)
 // ============================================================================
 function wireWithOwner(signal = 0) {
   const w = {
@@ -59,62 +59,76 @@ function getSidePower(block) {
   return 0;
 }
 
-function setSideState(block, mode, power = 0) {
-  if (!block || block.typeId !== "minecraft:redstone_wire") return;
-  const targetSignal = mode === 1 ? Math.max(0, Math.min(15, power)) : 0;
-  if (block.permutation.getState("redstone_signal") !== targetSignal) {
-    block.setPermutation(block.permutation.withState("redstone_signal", targetSignal));
+function stepGameLabAxis(side0, side1, state) {
+  const in0 = getSidePower(side0);
+  const in1 = getSidePower(side1);
+
+  if (in0 < state.power && state.dir === 2) {
+    // Power_right(2): Turn off right/south side
+    state.out1 = false;
+    state.power = in0;
+    if (in0 < 1) {
+      state.dir = 0;
+      state.power = 0;
+    }
+  } else if (in1 < state.power && state.dir === 1) {
+    // Power_left(2): Turn off left/north side
+    state.out0 = false;
+    state.power = in1;
+    if (in1 < 1) {
+      state.dir = 0;
+      state.power = 0;
+    }
+  } else if (in1 > in0 && state.dir !== 2) {
+    // Power_left(1): Turn on left/north side
+    state.out0 = true;
+    state.out1 = false;
+    state.power = in1;
+    state.dir = 1;
+  } else if (in0 > in1 && state.dir !== 1) {
+    // Power_right(1): Turn on right/south side
+    state.out1 = true;
+    state.out0 = false;
+    state.power = in0;
+    state.dir = 2;
   }
+
+  return state;
 }
 
-function updateAxis(side0, side1, dir) {
-  const r0 = getSidePower(side0);
-  const r1 = getSidePower(side1);
-
-  if (r0 < r1 && dir === 2) {
-    setSideState(side1, 2);
-    if (r0 < 1) dir = 0;
-  } else if (r1 < r0 && dir === 1) {
-    setSideState(side0, 2);
-    if (r1 < 1) dir = 0;
-  } else if (r1 > r0) {
-    setSideState(side0, 1, r1);
-    dir = 1;
-  } else if (r0 > r1) {
-    setSideState(side1, 1, r0);
-    dir = 2;
-  }
-  return dir;
-}
-
-test("Passthrough transfers power and turns off cleanly without feedback loops", () => {
+test("stepGameLabAxis powers output face at full 15 and turns off cleanly when input drops", () => {
   const north = wireWithOwner(0);
   const south = wireWithOwner(0);
-  let dir = 0;
+  let state = { dir: 0, out0: false, out1: false, power: 0 };
 
-  // 1. Idle stays 0
-  dir = updateAxis(north, south, dir);
-  assert.equal(dir, 0);
-  assert.equal(north.signal, 0);
-  assert.equal(south.signal, 0);
+  // 1. Idle state stays 0 with both faces off
+  state = stepGameLabAxis(north, south, state);
+  assert.deepEqual(state, { dir: 0, out0: false, out1: false, power: 0 });
 
-  // 2. Power North to 12 -> locks dir = 2, South turns ON to 12
-  north.signal = 12;
-  dir = updateAxis(north, south, dir);
-  assert.equal(dir, 2);
-  assert.equal(south.signal, 12);
+  // 2. Power North to 15 -> locks dir = 2, enables out1 (South) at full power 15
+  north.signal = 15;
+  state = stepGameLabAxis(north, south, state);
+  assert.deepEqual(state, { dir: 2, out0: false, out1: true, power: 15 });
 
-  // 3. Turn North OFF (0) while South is still 12 -> South turns OFF (0), dir resets to 0
+  // Simulate vanilla redstone_producer powering the South dust line to 15
+  south.signal = 15;
+  state = stepGameLabAxis(north, south, state);
+  assert.deepEqual(state, { dir: 2, out0: false, out1: true, power: 15 });
+
+  // 3. Turn North OFF (0) while South is still 15 -> out1 turns OFF and power snaps to 0
   north.signal = 0;
-  dir = updateAxis(north, south, dir);
-  assert.equal(south.signal, 0);
-  assert.equal(dir, 0);
+  state = stepGameLabAxis(north, south, state);
+  assert.deepEqual(state, { dir: 0, out0: false, out1: false, power: 0 });
 
-  // 4. Next tick: neither side re-triggers the other
-  dir = updateAxis(north, south, dir);
-  assert.equal(north.signal, 0);
-  assert.equal(south.signal, 0);
-  assert.equal(dir, 0);
+  // Simulate vanilla clearing South dust once out1 becomes false
+  south.signal = 0;
+  state = stepGameLabAxis(north, south, state);
+  assert.deepEqual(state, { dir: 0, out0: false, out1: false, power: 0 });
+
+  // 4. Reverse direction: power South to 15 -> locks dir = 1, enables out0 (North) at 15
+  south.signal = 15;
+  state = stepGameLabAxis(north, south, state);
+  assert.deepEqual(state, { dir: 1, out0: true, out1: false, power: 15 });
 });
 
 // ============================================================================

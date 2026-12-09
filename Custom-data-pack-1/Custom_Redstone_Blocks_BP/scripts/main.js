@@ -50,9 +50,51 @@ function getStep(from, to) {
 function getSidePower(block) {
   if (!block) return 0;
   if (block.typeId === "minecraft:redstone_wire") {
-    return block.permutation.getState("redstone_signal") ?? 0;
+    return Number(block.permutation.getState("redstone_signal") ?? 0);
   }
   return block.getRedstonePower() ?? 0;
+}
+
+// Mirrors your Game Lab draw() state machine for one axis [side0, side1]
+// Returns { dir, out0, out1, power }
+function stepGameLabAxis(side0, side1, state) {
+  const r0 = state.out0 ? state.power : getSidePower(side0); // Redstone[0]
+  const r1 = state.out1 ? state.power : getSidePower(side1); // Redstone[1]
+  // Note: If a face is currently an output, read the OTHER face as the true input
+  const in0 = getSidePower(side0);
+  const in1 = getSidePower(side1);
+
+  if (in0 < state.power && state.dir === 2) {
+    // Power_right(2): Turn off right side
+    state.out1 = false;
+    state.power = in0;
+    if (in0 < 1) {
+      state.dir = 0;
+      state.power = 0;
+    }
+  } else if (in1 < state.power && state.dir === 1) {
+    // Power_left(2): Turn off left side
+    state.out0 = false;
+    state.power = in1;
+    if (in1 < 1) {
+      state.dir = 0;
+      state.power = 0;
+    }
+  } else if (in1 > in0 && state.dir !== 2) {
+    // Power_left(1): Turn on left side
+    state.out0 = true;
+    state.out1 = false;
+    state.power = in1;
+    state.dir = 1;
+  } else if (in0 > in1 && state.dir !== 1) {
+    // Power_right(1): Turn on right side
+    state.out1 = true;
+    state.out0 = false;
+    state.power = in0;
+    state.dir = 2;
+  }
+
+  return state;
 }
 
 // mode 1 = Turn ON side (set to power), mode 2 = Turn OFF side (set to 0)
@@ -388,14 +430,28 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
     onTick(event) {
       const { block } = event;
       const key = getBlockKey(block);
-      const state = blockStates.get(key) ?? { nsDir: 0, ewDir: 0 };
+      const state = blockStates.get(key) ?? {
+        ns: { dir: 0, out0: false, out1: false, power: 0 },
+        ew: { dir: 0, out0: false, out1: false, power: 0 }
+      };
 
-      // Axis 1: North (Redstone[0]) <-> South (Redstone[1])
-      state.nsDir = updateAxis(block.north(), block.south(), state.nsDir);
+      state.ns = stepGameLabAxis(block.north(), block.south(), state.ns);
+      state.ew = stepGameLabAxis(block.west(), block.east(), state.ew);
 
-      // Axis 2: West (Redstone[0]) <-> East (Redstone[1])
-      state.ewDir = updateAxis(block.west(), block.east(), state.ewDir);
+      const power = Math.max(state.ns.power, state.ew.power);
+      let perm = block.permutation;
+      // @ts-ignore
+      perm = perm.withState("custom:power", power);
+      // @ts-ignore
+      perm = perm.withState("custom:out_n", state.ns.out0);
+      // @ts-ignore
+      perm = perm.withState("custom:out_s", state.ns.out1);
+      // @ts-ignore
+      perm = perm.withState("custom:out_w", state.ew.out0);
+      // @ts-ignore
+      perm = perm.withState("custom:out_e", state.ew.out1);
 
+      block.setPermutation(perm);
       blockStates.set(key, state);
     },
 

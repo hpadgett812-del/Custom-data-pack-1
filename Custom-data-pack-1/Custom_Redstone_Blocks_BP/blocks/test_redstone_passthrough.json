@@ -5,17 +5,70 @@
       "identifier": "custom:test_redstone_passthrough",
       "menu_category": {
         "category": "items"
+      },
+      "states": {
+        "custom:power": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "custom:out_n": [false, true],
+        "custom:out_s": [false, true],
+        "custom:out_e": [false, true],
+        "custom:out_w": [false, true]
       }
     },
     "components": {
-      "minecraft:redstone_conductivity": {
-        "redstone_conductor": false
+      "minecraft:redstone_producer": {
+        "power_signal": "custom:power",
+        "strongly_powered_faces": [],
+        "connected_faces": ["north", "south", "east", "west"]
       },
       "minecraft:tick": {
         "interval_range": [1, 1],
         "looping": true
       },
-      "custom:passthrough_logic": {}
-    }
+      "minecraft:custom_components": [
+        "custom:passthrough_logic"
+      ]
+    },
+    "permutations": [
+      {
+        "condition": "q.block_state('custom:out_n') && !q.block_state('custom:out_s')",
+        "components": {
+          "minecraft:redstone_producer": {
+            "power_signal": "custom:power",
+            "strongly_powered_faces": ["north"],
+            "connected_faces": ["north", "south"]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('custom:out_s') && !q.block_state('custom:out_n')",
+        "components": {
+          "minecraft:redstone_producer": {
+            "power_signal": "custom:power",
+            "strongly_powered_faces": ["south"],
+            "connected_faces": ["north", "south"]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('custom:out_e') && !q.block_state('custom:out_w')",
+        "components": {
+          "minecraft:redstone_producer": {
+            "power_signal": "custom:power",
+            "strongly_powered_faces": ["east"],
+            "connected_faces": ["east", "west"]
+          }
+        }
+      },
+      {
+        "condition": "q.block_state('custom:out_w') && !q.block_state('custom:out_e')",
+        "components": {
+          "minecraft:redstone_producer": {
+            "power_signal": "custom:power",
+            "strongly_powered_faces": ["west"],
+            "connected_faces": ["east", "west"]
+          }
+        }
+      }
+    ]
   }
 }
