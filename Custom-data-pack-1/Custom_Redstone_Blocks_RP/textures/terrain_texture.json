@@ -1,0 +1,17 @@
+{
+  "resource_pack_name": "Custom Redstone Blocks RP",
+  "texture_name": "atlas.terrain",
+  "padding": 8,
+  "num_mip_levels": 4,
+  "texture_data": {
+    "redstone_clock_off": {
+      "textures": ["textures/blocks/redstone_clock_off"]
+    },
+    "redstone_clock_on": {
+      "textures": ["textures/blocks/redstone_clock_on"]
+    },
+    "redstone_detector": {
+      "textures": ["textures/blocks/redstone_detector"]
+    }
+  }
+}

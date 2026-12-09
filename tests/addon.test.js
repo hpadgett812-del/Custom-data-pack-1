@@ -31,10 +31,10 @@ test("All BP and RP JSON files are valid and non-empty", () => {
 // ============================================================================
 // 2. TEST PASSTHROUGH STATE MACHINE (Turn-On / Turn-Off / Anti-Loop)
 // ============================================================================
-function createMockWire(initialSignal = 0) {
-  return {
+function wireWithOwner(signal = 0) {
+  const w = {
     typeId: "minecraft:redstone_wire",
-    signal: initialSignal,
+    signal,
     permutation: {
       getState(name) {
         return name === "redstone_signal" ? this._owner.signal : undefined;
@@ -47,10 +47,6 @@ function createMockWire(initialSignal = 0) {
     },
     setPermutation() {}
   };
-}
-
-function wireWithOwner(signal = 0) {
-  const w = createMockWire(signal);
   w.permutation._owner = w;
   return w;
 }
@@ -181,12 +177,10 @@ function breakCableAt(coords, targetX, targetY, targetZ, dimensionId = "minecraf
 }
 
 test("Cable middle-break splits negative-coordinate segments accurately", () => {
-  // Cable from x = -10 to x = -14
   const cables = [
     { x: -10, y: 64, z: -20, dimension: "minecraft:overworld", Length: { x: -14, y: 64, z: -20 } }
   ];
 
-  // Break the middle block at x = -12
   breakCableAt(cables, -12, 64, -20);
 
   assert.equal(cables.length, 2);
