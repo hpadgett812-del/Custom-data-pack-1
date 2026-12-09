@@ -24,9 +24,7 @@
         "interval_range": [1, 1],
         "looping": true
       },
-      "minecraft:custom_components": [
-        "custom:passthrough_logic"
-      ]
+      "custom:passthrough_logic": {}
     },
     "permutations": [
       {
