@@ -1,12 +1,6 @@
-import {system, world, CommandPermissionLevel, CustomCommandParamType } from "@minecraft/server";
-//import { DebugArrow, DebugText, debugDrawer } from "@minecraft/debug-utilities";
+// @ts-check
+import {system, world} from "@minecraft/server";
 
-const CHANNELS = [
-  { input: (b) => b.north(), output: (b) => b.south() },
-  { input: (b) => b.south(), output: (b) => b.north() },
-  { input: (b) => b.east(),  output: (b) => b.west()  },
-  { input: (b) => b.west(),  output: (b) => b.east()  }
-];
 const STORAGE_KEY = "custom:saved_cable_coords";
 const DIR_OFFSETS = {
   north: { dx: 0,  dy: 0,  dz: -1 },
@@ -19,6 +13,7 @@ const DIR_OFFSETS = {
 
 // 0 = Idle, 1 = Side[1] -> Side[0] (Power_left), 2 = Side[0] -> Side[1] (Power_right)
 const blockStates = new Map();
+const detectorPower = new Map();
 
 // ============================================================================
 // HELPER FUNCTIONS
@@ -156,12 +151,22 @@ system.runInterval(() => {
 // onEntityFallOn({ block, entity, fallDistance, dimension })
 // onRandomTick({ block, dimension })                                        // requires "minecraft:random_ticking" in JSON
 system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
-  // 1. Redstone Detector: Sends power level to chat on update
   blockComponentRegistry.registerCustomComponent("custom:redstone_detector", {
-    onRedstoneUpdate(event) {
-      const { block, powerLevel } = event;
-      const { x, y, z } = block.location;
-      world.sendMessage(`§a[Detector @ ${x}, ${y}, ${z}]§r Power level: §e${powerLevel}§r`);
+    onTick(event) {
+      const { block } = event;
+      const key = getBlockKey(block);
+      const powerLevel = block.getRedstonePower() ?? 0;
+      const prev = detectorPower.get(key) ?? 0;
+
+      if (powerLevel !== prev) {
+        detectorPower.set(key, powerLevel);
+        const { x, y, z } = block.location;
+        world.sendMessage(`§a[Detector @ ${x}, ${y}, ${z}]§r Power level: §e${powerLevel}§r`);
+      }
+    },
+
+    onPlayerBreak(event) {
+      detectorPower.delete(getBlockKey(event.block));
     }
   });
 
@@ -171,8 +176,10 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
       const { block } = event;
       const permutation = block.permutation;
 
-      let power = permutation.getState("custom:power");
-      let rising = permutation.getState("custom:rising");
+      // @ts-ignore - custom block state in JSON
+      let power = Number(permutation.getState("custom:power") ?? 0);
+      // @ts-ignore - custom block state in JSON
+      let rising = Boolean(permutation.getState("custom:rising") ?? true);
 
       if (rising) {
         power++;
@@ -190,7 +197,9 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 
       block.setPermutation(
         permutation
+          // @ts-ignore
           .withState("custom:power", power)
+          // @ts-ignore
           .withState("custom:rising", rising)
       );
     }
@@ -231,21 +240,22 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 
   // 4. cable:
   blockComponentRegistry.registerCustomComponent("custom:Save_cables", {
-    // 1. Add coordinates when placed
     onPlace(event) {
-      const {block} = event;
-      const {x, y, z} = block.location;
+      const { block } = event;
+      const { x, y, z } = block.location;
       const dimensionId = block.dimension.id;
-      
-      const facing =
+
+      const facing = String(
         block.permutation.getState("minecraft:facing_direction") ??
-        block.permutation.getState("minecraft:cardinal_direction");
-      
+        block.permutation.getState("minecraft:cardinal_direction") ??
+        ""
+      );
+
       const offset = DIR_OFFSETS[facing];
       const coords = getSavedCoords();
-      
+
       let extended = true;
-      
+
       if (offset) {
         const targetX = x + offset.dx;
         const targetY = y + offset.dy;
@@ -253,38 +263,38 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 
         for (const coord of coords) {
           if (coord.dimension !== dimensionId) continue;
-          const X2 = coord.Length.x// + x;
-          const Y2 = coord.Length.y// + y;
-          const Z2 = coord.Length.z// + z;
 
-          const inRangeX = targetX >= Math.min(coord.x, X2) && targetX <= Math.max(coord.x, X2);
-          const inRangeY = targetY >= Math.min(coord.y, Y2) && targetY <= Math.max(coord.y, Y2);
-          const inRangeZ = targetZ >= Math.min(coord.z, Z2) && targetZ <= Math.max(coord.z, Z2);
+          const inRangeX = targetX >= Math.min(coord.x, coord.Length.x) && targetX <= Math.max(coord.x, coord.Length.x);
+          const inRangeY = targetY >= Math.min(coord.y, coord.Length.y) && targetY <= Math.max(coord.y, coord.Length.y);
+          const inRangeZ = targetZ >= Math.min(coord.z, coord.Length.z) && targetZ <= Math.max(coord.z, coord.Length.z);
 
           if (inRangeX && inRangeY && inRangeZ) {
             world.sendMessage("Test-1");
-            // coord.Length = {coord.x - x, coord.y - y, coord.x - z};
-            coord.Length = {x, y, z};
+            if (targetX === coord.x && targetY === coord.y && targetZ === coord.z &&
+                !(coord.x === coord.Length.x && coord.y === coord.Length.y && coord.z === coord.Length.z)) {
+              coord.x = x;
+              coord.y = y;
+              coord.z = z;
+            } else {
+              coord.Length = { x, y, z };
+            }
             extended = false;
             break;
           }
         }
       }
-      
+
       if (extended) {
-        //coords.push({ x, y, z, dimension: dimensionId, Length: {x:0, y:0, z:0} });
-        coords.push({ x, y, z, dimension: dimensionId, Length: {x, y, z} });
+        coords.push({ x, y, z, dimension: dimensionId, Length: { x, y, z } });
       }
-      renderCableBeam(coords)
+      renderCableBeam(coords);
       saveCoords(coords);
-      
-      world.sendMessage(`${coords}`);
+
+      world.sendMessage(`${JSON.stringify(coords)}`);
       world.sendMessage(`§aSaved block at ${x}, ${y}, ${z} (Total: ${coords.length})`);
     },
 
-    // 2. Remove coordinates when broken so the list stays clean
     onPlayerBreak(event) {
-      // Inside onPlayerBreak(event):
       const { block } = event;
       const { x: targetX, y: targetY, z: targetZ } = block.location;
       const dimensionId = block.dimension.id;
@@ -348,29 +358,26 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
       saveCoords(coords);
       renderCableBeam(coords);
 
-      world.sendMessage(`§cRemoved block at ${x}, ${y}, ${z} (Total: ${coords.length})`);
+      world.sendMessage(`§cRemoved block at ${targetX}, ${targetY}, ${targetZ} (Total: ${coords.length})`);
     }
   });
 
   blockComponentRegistry.registerCustomComponent("custom:number_storage", {
-    // Initialize when placed
     onPlace(event) {
       world.setDynamicProperty(getBlockKey(event.block), 0);
     },
 
-    // Read & update when right-clicked
     onPlayerInteract(event) {
       const { block, player } = event;
       const key = getBlockKey(block);
 
-      const current = world.getDynamicProperty(key) ?? 0;
-      const updated = current + 100; // Works with any number or decimal
+      const current = Number(world.getDynamicProperty(key) ?? 0);
+      const updated = current + 100;
 
       world.setDynamicProperty(key, updated);
       player?.sendMessage(`§aBlock value is now: §e${updated}`);
     },
 
-    // Delete the saved number when broken so world data doesn't bloat
     onPlayerBreak(event) {
       world.setDynamicProperty(getBlockKey(event.block), undefined);
     }
@@ -380,7 +387,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
   blockComponentRegistry.registerCustomComponent("custom:passthrough_logic", {
     onTick(event) {
       const { block } = event;
-      const key = getKey(block);
+      const key = getBlockKey(block);
       const state = blockStates.get(key) ?? { nsDir: 0, ewDir: 0 };
 
       // Axis 1: North (Redstone[0]) <-> South (Redstone[1])
@@ -393,7 +400,7 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
     },
 
     onPlayerBreak(event) {
-      blockStates.delete(getKey(event.block));
+      blockStates.delete(getBlockKey(event.block));
     }
   });
 });
@@ -440,48 +447,48 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry }) => {
 // // onHitEntity({ itemStack, attackingEntity, hitEntity, hadEffect })         // melee hit on an entity
 // // onMineBlock({ itemStack, source, block, minedBlockPermutation })          // finished breaking a block with the item
 // // onBeforeDurabilityDamage({ itemStack, attackingEntity, hitEntity, durabilityDamage }) // modify event.durabilityDamage
-system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
-  // customCommandRegistry.registerCommand(
-  //   {
-  //     name: "custom:heal",
-  //     description: "Restores health to a player",
-  //     permissionLevel: CommandPermissionLevel.GameDirectors, // Requires operator/cheats
-  //     mandatoryParameters: [
-  //       { name: "target", type: CustomCommandParamType.PlayerSelector }
-  //     ]
-  //   },
-  //   (origin, targets) => {
-  //     // Runs on the main thread when /custom:heal is executed
-  //     system.run(() => {
-  //       for (const player of targets) {
-  //         const health = player.getComponent("minecraft:health");
-  //         health?.resetToMaxValue();
-  //         player.sendMessage("§aYou have been healed!");
-  //       }
-  //     });
-  //   }
-  // );
-  customCommandRegistry.registerCommand(
-    {
-      name: "custom:coords",
-      description: "Lists all saved cable coordinates",
-      permissionLevel: CommandPermissionLevel.GameDirectors
-    },
-    (origin, targets) => {
-      // Runs on the main thread when /custom:coords is executed
-      system.run(() => {
-        const coords = getSavedCoords();
-        const msg = `§eSaved Cables (${coords.length}):§r ${JSON.stringify(coords)}`;
-        if (origin.sourceEntity) {
-          origin.sourceEntity.sendMessage(msg);
-        } else {
-          world.sendMessage(msg);
-        }
-      });
-    }
-  );
+// system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
+//   customCommandRegistry.registerCommand(
+//     {
+//       name: "custom:heal",
+//       description: "Restores health to a player",
+//       permissionLevel: CommandPermissionLevel.GameDirectors, // Requires operator/cheats
+//       mandatoryParameters: [
+//         { name: "target", type: CustomCommandParamType.PlayerSelector }
+//       ]
+//     },
+//     (origin, targets) => {
+//       // Runs on the main thread when /custom:heal is executed
+//       system.run(() => {
+//         for (const player of targets) {
+//           const health = player.getComponent("minecraft:health");
+//           health?.resetToMaxValue();
+//           player.sendMessage("§aYou have been healed!");
+//         }
+//       });
+//     }
+//   );
+//   customCommandRegistry.registerCommand(
+//     {
+//       name: "custom:coords",
+//       description: "Lists all saved cable coordinates",
+//       permissionLevel: CommandPermissionLevel.GameDirectors
+//     },
+//     (origin) => {
+//       // Runs on the main thread when /custom:coords is executed
+//       system.run(() => {
+//         const coords = getSavedCoords();
+//         const msg = `§eSaved Cables (${coords.length}):§r ${JSON.stringify(coords)}`;
+//         if (origin.sourceEntity) {
+//           origin.sourceEntity.sendMessage(msg);
+//         } else {
+//           world.sendMessage(msg);
+//         }
+//       });
+//     }
+//   );
 
-});
+// });
 
 // /*
 //  *

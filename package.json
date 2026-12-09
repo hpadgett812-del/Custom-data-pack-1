@@ -1,0 +1,31 @@
+{
+  "name": "custom-data-pack-1",
+  "version": "1.0.0",
+  "description": "[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC_BY--NC_4.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc/4.0/) ![Game Version](https://img.shields.io/badge/Version-1.26.0+-brightgreen.svg)",
+  "main": "Custom-data-pack-1/Custom_Redstone_Blocks_BP/scripts/main.js",
+  "type": "module",
+  "scripts": {
+    "check:ts": "tsc Custom-data-pack-1/Custom_Redstone_Blocks_BP/scripts/main.js --allowJs --checkJs --noEmit --noImplicitAny false --target es2022 --moduleResolution bundler",
+    "check:unit": "node --test tests/addon.test.js",
+    "check:mc": "npx @minecraft/creator-tools validate -i ./Custom-data-pack-1",
+    "test": "npm run check:ts && npm run check:unit && npm run check:mc",
+    "build": "rm -f CustomRedstoneBlocks.mcaddon && cd Custom-data-pack-1 && zip -r ../CustomRedstoneBlocks.mcaddon Custom_Redstone_Blocks_BP Custom_Redstone_Blocks_RP"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hpadgett812-del/Custom-data-pack-1.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/hpadgett812-del/Custom-data-pack-1/issues"
+  },
+  "homepage": "https://github.com/hpadgett812-del/Custom-data-pack-1#readme",
+  "dependencies": {
+    "@minecraft/server": "^2.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

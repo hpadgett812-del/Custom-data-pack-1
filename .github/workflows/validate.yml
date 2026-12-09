@@ -1,0 +1,40 @@
+name: Validate Minecraft Add-On
+
+on: [push, pull_request]
+
+jobs:
+  check-code:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate all JSON files (BP & RP)
+        run: |
+          python3 -c '
+          import glob, json, sys
+          errors = 0
+          for path in glob.glob("Custom-data-pack-1/**/*.json", recursive=True):
+              try:
+                  with open(path, encoding="utf-8") as f:
+                      json.load(f)
+                  print(f"OK: {path}")
+              except Exception as e:
+                  print(f"ERROR in {path}: {e}")
+                  errors += 1
+          sys.exit(1 if errors else 0)
+          '
+
+      - name: Check JavaScript & @minecraft/server 2.0.0 types
+        run: |
+          npm install --no-save typescript @minecraft/server@2.0.0
+          npx tsc Custom-data-pack-1/Custom_Redstone_Blocks_BP/scripts/main.js --allowJs --checkJs --noEmit --target es2022 --moduleResolution bundler
+
+      - name: Run Minecraft Creator Tools Validator
+        run: |
+          npx --yes @minecraft/creator-tools validate -i ./Custom-data-pack-1

@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "moduleResolution": "bundler",
+    "checkJs": true,
+    "noImplicitAny": false
+  },
+  "include": [
+    "Custom-data-pack-1/Custom_Redstone_Blocks_BP/scripts/**/*.js"
+  ]
+}

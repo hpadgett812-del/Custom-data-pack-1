@@ -1,3 +1,18 @@
 {
-  
+  "format_version": 2,
+  "header": {
+    "name": "Custom Redstone Blocks RP",
+    "description": "Textures and localization for Custom Redstone Blocks",
+    "uuid": "11111111-2222-4333-8444-555555555555",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 0]
+  },
+  "modules": [
+    {
+      "description": "Resource Pack Module",
+      "type": "resources",
+      "uuid": "66666666-7777-4888-9999-aaaaaaaaaaaa",
+      "version": [1, 0, 0]
+    }
+  ]
 }
