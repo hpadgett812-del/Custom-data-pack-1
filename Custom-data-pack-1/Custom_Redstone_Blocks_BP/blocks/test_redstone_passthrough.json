@@ -2,7 +2,7 @@
   "format_version": "1.26.0",
   "minecraft:block": {
     "description": {
-      "identifier": "custom:test_redstone_passthrough",
+      "identifier": "custom:passthrough_logic",
       "menu_category": {
         "category": "items"
       },
